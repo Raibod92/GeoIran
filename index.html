@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+<meta name="theme-color" content="#071022">
+<title>GeoIran — اطلس هوشمند جغرافیایی ایران</title>
+<meta name="description" content="GeoIran: اطلس جغرافیایی آموزشی و تعاملی ایران — مرز استان‌ها، اقلیم، زیستگاه‌ها و مناطق حفاظت‌شده. طراح و برنامه‌نویس: رایبد وظیفه‌شناس">
+<meta name="author" content="رایبد وظیفه‌شناس (Raybod)">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🗺️</text></svg>">
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@turf/turf@6/turf.min.js"></script>
+
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ============================ پس‌زمینه نورانی ============================ -->
+<div class="aurora" aria-hidden="true">
+  <span class="a1"></span><span class="a2"></span><span class="a3"></span><span class="grid"></span>
+</div>
+
+<!-- ================================ لودر ================================= -->
+<div id="loader">
+  <div class="load-box">
+    <div class="load-globe">🌍</div>
+    <div class="load-name">Geo<span>Iran</span></div>
+    <p class="load-txt">در حال آماده‌سازی اطلس هوشمند ایران…</p>
+    <div class="load-bar"><i id="loadBar"></i></div>
+    <div class="load-sub">طراحی و برنامه‌نویسی: رایبد وظیفه‌شناس</div>
+  </div>
+</div>
+
+<div id="app">
+  <!-- ============================== نوار بالا ============================= -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo"><span>🗺️</span></div>
+      <div class="brand-tx">
+        <div class="title">Geo<span>Iran</span></div>
+        <div class="tagline">اطلس هوشمند جغرافیایی ایران</div>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <span class="icon">🔎</span>
+      <input id="search" type="text" autocomplete="off" placeholder="جست‌وجو: استان، شهر، زیستگاه، عارضه…">
+      <span class="kbd-hint">/</span>
+      <div id="suggest" class="suggest glass"></div>
+    </div>
+
+    <div class="top-actions">
+      <button class="icon-btn" id="btnBasemap" title="نقشه پایه">🌍</button>
+      <button class="icon-btn mobile-only" id="btnSidebar" title="لایه‌ها">📚</button>
+      <button class="icon-btn" id="btnCompare" title="مقایسه جغرافیایی">⚖️</button>
+      <button class="icon-btn" id="btnQuiz" title="آزمون روی نقشه">🎯</button>
+      <button class="icon-btn" id="btnStats" title="داشبورد آماری">📊</button>
+      <button class="icon-btn" id="btnMission" title="مأموریت‌ها">🏅<span class="badge-dot" id="missionDot"></span></button>
+      <button class="icon-btn" id="btnMore" title="ابزارهای بیشتر">⋯</button>
+      <button class="icon-btn" id="btnTheme" title="تغییر پوسته">🌙</button>
+    </div>
+  </header>
+
+  <!-- ================================ بدنه ================================ -->
+  <div class="stage">
+
+    <aside class="sidebar glass" id="sidebar">
+      <div class="side-title">لایه‌های اطلاعاتی</div>
+      <div id="layerList"></div>
+
+      <div id="climateModes" style="display:none">
+        <div class="side-title" style="margin-top:12px">شاخص نقشه رنگی</div>
+        <div class="chips" id="choroplethChips"></div>
+      </div>
+
+      <div class="side-title" style="margin-top:14px">ابزارهای تحلیلی</div>
+      <div class="layer-item" id="toolMeasure">
+        <div class="li-ico">📏</div>
+        <div class="li-txt"><b>اندازه‌گیری فاصله</b><small>بین دو نقطه روی نقشه</small></div>
+        <div class="switch"></div>
+      </div>
+      <div class="layer-item" id="toolCoord">
+        <div class="li-ico">📍</div>
+        <div class="li-txt"><b>مختصات اشاره‌گر</b><small>عرض و طول جغرافیایی زنده</small></div>
+        <div class="switch"></div>
+      </div>
+      <div class="layer-item" id="toolPeaks">
+        <div class="li-ico">⛰️</div>
+        <div class="li-txt"><b>قله‌های ایران</b><small>نمایش ۱۰ قله بلند</small></div>
+        <div class="switch"></div>
+      </div>
+
+      <div class="side-title" style="margin-top:14px">تنظیمات نمایش</div>
+      <div class="tool-row"><span>شفافیت لایه‌ها</span><input type="range" id="opacityRange" min="30" max="100" value="85"></div>
+      <div class="tool-row"><span>برچسب استان‌ها</span><input type="range" id="labelRange" min="0" max="100" value="100"></div>
+
+      <div class="side-title" style="margin-top:14px">نشانک‌های من</div>
+      <div id="bookmarkList" class="bm-list"><div class="bm-empty">هنوز نشانکی ثبت نشده است.</div></div>
+    </aside>
+
+    <main class="map-area">
+      <div id="map"></div>
+
+      <div class="basemap-panel glass" id="basemapPanel">
+        <div class="bm-title">نقشه پایه</div>
+        <div class="bm-grid" id="basemapGrid"></div>
+      </div>
+
+      <div class="compass glass" id="compass" title="جهت شمال">
+        <span class="needle">↑</span><b>شمال</b>
+      </div>
+
+      <div class="map-fabs fab-right">
+        <button class="fab" id="fabZoomIn" title="بزرگ‌نمایی">＋</button>
+        <button class="fab" id="fabZoomOut" title="کوچک‌نمایی">−</button>
+        <button class="fab" id="fabReset" title="نمای کامل ایران">🏠</button>
+        <button class="fab" id="fabLocate" title="مکان‌یابی من">🧭</button>
+        <button class="fab" id="fabFull" title="تمام‌صفحه">⛶</button>
+      </div>
+
+      <div class="legend glass" id="legend">
+        <h5>راهنمای علائم</h5>
+        <div class="gl"><span class="sw" style="background:#2fb9d6"></span>مرز استان‌های ایران</div>
+        <div class="gl"><span class="sw" style="background:#35c17d"></span>زیستگاه‌ها</div>
+        <div class="gl"><span class="sw" style="background:#f2b544"></span>مناطق حفاظت‌شده</div>
+        <div class="gl"><span class="sw" style="background:#8b7bef"></span>مراکز استان‌ها</div>
+        <div class="gl"><span class="sw" style="background:#ef6b8b"></span>عوارض طبیعی</div>
+      </div>
+
+      <div class="scale-legend glass" id="scaleLegend" style="display:none">
+        <div class="sl-head" id="scaleTitle">—</div>
+        <div class="bar" id="scaleBar"></div>
+        <div class="lbl"><span id="scaleMin"></span><span id="scaleMid"></span><span id="scaleMax"></span></div>
+      </div>
+
+      <div class="map-loading glass" id="mapLoading"><span class="spin"></span> در حال بارگذاری…</div>
+    </main>
+
+    <aside class="infopanel glass" id="infopanel">
+      <div class="ip-head">
+        <h2 id="ipTitle">اطلاعات</h2>
+        <div class="sub" id="ipSub">برای مشاهده، یک استان یا عارضه را انتخاب کنید</div>
+        <button class="icon-btn close" id="ipClose">✕</button>
+      </div>
+      <div class="ip-toolbar">
+        <button class="ip-tool" id="ipVoice" title="خواندن صوتی">🔊 صوتی</button>
+        <button class="ip-tool" id="ipPrint" title="چاپ / PDF">🖨️ چاپ</button>
+        <button class="ip-tool" id="ipBookmark" title="افزودن نشانک">🔖 نشانک</button>
+        <button class="ip-tool" id="ipShare" title="اشتراک‌گذاری">🔗 اشتراک</button>
+      </div>
+      <div class="ip-body" id="ipBody">
+        <p class="p">روی نقشه کلیک کنید یا از جست‌وجو استفاده کنید. هر اطلاعات با شناسنامه داده و منبع نمایش داده می‌شود.</p>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="statusbar">
+    <div class="sb"><span class="flag">🇮🇷</span><b>ایران</b></div>
+    <div class="sb hide-m"><span>مختصات:</span><b id="stCoord">—</b></div>
+    <div class="sb hide-m"><span>ارتفاع:</span><b id="stElev">—</b></div>
+    <div class="sb"><span class="live">●</span><span id="stLayers">آماده</span></div>
+    <div class="sb hide-m"><span>نقشه پایه:</span><b id="stBasemap">تیره</b></div>
+    <div class="spacer"></div>
+    <div class="sb hide-m"><span>GeoIran</span> · طراحی و برنامه‌نویسی: <b>رایبد وظیفه‌شناس</b></div>
+  </footer>
+</div>
+
+<!-- ============================ پنل مقایسه ============================= -->
+<div class="sheet" id="sheetCompare">
+  <div class="sheet-card glass wide">
+    <div class="sheet-head"><h3>⚖️ مقایسه جغرافیایی</h3><button class="icon-btn close" data-close="sheetCompare">✕</button></div>
+    <div class="sheet-body">
+      <div class="seg" id="cmpSeg">
+        <button class="seg-btn on" data-mode="province">دو استان</button>
+        <button class="seg-btn" data-mode="habitat">دو زیستگاه</button>
+      </div>
+      <div class="cmp-select" id="cmpProvinceRow"><select id="cmpA"></select><select id="cmpB"></select></div>
+      <div class="cmp-select" id="cmpHabitatRow" style="display:none"><select id="cmpHA"></select><select id="cmpHB"></select></div>
+      <div id="cmpResult"></div>
+      <div class="chart-box"><h4>مقایسه شاخص‌ها <span class="modeled">(دوره ۱۹۹۱–۲۰۲۰)</span></h4><canvas id="cmpChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============================= پنل آزمون ============================= -->
+<div class="sheet" id="sheetQuiz">
+  <div class="sheet-card glass">
+    <div class="sheet-head">
+      <h3>🎯 آزمون روی نقشه</h3>
+      <span class="pill" id="quizScore">امتیاز: ۰</span>
+      <button class="icon-btn close" data-close="sheetQuiz">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="seg" id="quizSeg">
+        <button class="seg-btn on" data-mode="choice">چندگزینه‌ای</button>
+        <button class="seg-btn" data-mode="map">مکان‌یابی روی نقشه</button>
+      </div>
+      <div class="progress"><i id="quizProgress" style="width:0%"></i></div>
+      <div class="quiz-q" id="quizQ"></div>
+      <div id="quizOptions"></div>
+      <div class="quiz-tip" id="quizTip"></div>
+      <div class="btnrow"><button class="btn primary" id="quizNext" style="display:none">سؤال بعدی</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================== پنل داشبورد آماری ======================== -->
+<div class="sheet" id="sheetStats">
+  <div class="sheet-card glass wide">
+    <div class="sheet-head"><h3>📊 داشبورد آماری ایران</h3><button class="icon-btn close" data-close="sheetStats">✕</button></div>
+    <div class="sheet-body">
+      <div class="kpi-row" id="kpiRow"></div>
+      <div class="stats-grid">
+        <div class="chart-box"><h4>۱۰ استان وسیع (کیلومتر مربع)</h4><canvas id="stArea"></canvas></div>
+        <div class="chart-box"><h4>۱۰ استان پرجمعیت (نفر)</h4><canvas id="stPop"></canvas></div>
+        <div class="chart-box"><h4>۱۰ استان پربارش (میلی‌متر)</h4><canvas id="stPrecip"></canvas></div>
+        <div class="chart-box"><h4>۱۰ استان گرم‌ترین (میانگین °C)</h4><canvas id="stTemp"></canvas></div>
+        <div class="chart-box"><h4>بلندترین قله‌های ایران (متر)</h4><canvas id="stPeaks"></canvas></div>
+        <div class="chart-box"><h4>پراکنش زیستگاه‌ها بر اساس نوع</h4><canvas id="stHabitat"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- =========================== پنل مأموریت‌ها ========================== -->
+<div class="sheet" id="sheetMission">
+  <div class="sheet-card glass">
+    <div class="sheet-head"><h3>🏅 مأموریت‌ها و پیشرفت</h3><button class="icon-btn close" data-close="sheetMission">✕</button></div>
+    <div class="sheet-body" id="missionBody"></div>
+  </div>
+</div>
+
+<!-- ============================ پنل منابع ============================= -->
+<div class="sheet" id="sheetSources">
+  <div class="sheet-card glass wide">
+    <div class="sheet-head"><h3>📑 منابع و اعتبار علمی داده‌ها</h3><button class="icon-btn close" data-close="sheetSources">✕</button></div>
+    <div class="sheet-body" id="sourcesBody"></div>
+  </div>
+</div>
+
+<!-- ============================ پنل راهنما ============================ -->
+<div class="sheet" id="sheetGuide">
+  <div class="sheet-card glass">
+    <div class="sheet-head"><h3>❔ راهنمای استفاده از GeoIran</h3><button class="icon-btn close" data-close="sheetGuide">✕</button></div>
+    <div class="sheet-body" id="guideBody"></div>
+  </div>
+</div>
+
+<!-- =========================== پنل ابزارها ============================ -->
+<div class="sheet" id="sheetMore">
+  <div class="sheet-card glass">
+    <div class="sheet-head"><h3>⋯ ابزارهای بیشتر</h3><button class="icon-btn close" data-close="sheetMore">✕</button></div>
+    <div class="sheet-body">
+      <div class="tool-grid">
+        <button class="tool-tile" data-tool="stats"><span>📊</span><b>داشبورد آماری</b><small>نمودارهای کشوری</small></button>
+        <button class="tool-tile" data-tool="bookmarks"><span>🔖</span><b>نشانک‌ها</b><small>مکان‌های ذخیره‌شده</small></button>
+        <button class="tool-tile" data-tool="sources"><span>📑</span><b>منابع و اعتبار</b><small>شناسنامه داده</small></button>
+        <button class="tool-tile" data-tool="guide"><span>❔</span><b>راهنما</b><small>آموزش کار با برنامه</small></button>
+        <button class="tool-tile" data-tool="voice"><span>🔊</span><b id="voiceTileTx">راهنمای صوتی: خاموش</b><small>خواندن اطلاعات</small></button>
+        <button class="tool-tile" data-tool="print"><span>🖨️</span><b>چاپ / PDF</b><small>خروجی گزارش</small></button>
+        <button class="tool-tile" data-tool="share"><span>🔗</span><b>اشتراک‌گذاری</b><small>کپی پیوند و مکان</small></button>
+        <button class="tool-tile" data-tool="full"><span>⛶</span><b>تمام‌صفحه</b><small>نمایش نقشه تمام‌صفحه</small></button>
+      </div>
+      <div class="sec">میان‌برهای صفحه‌کلید</div>
+      <div class="li-row"><span class="dot"></span><b>/</b> — رفتن به جست‌وجو</div>
+      <div class="li-row"><span class="dot"></span><b>+ / −</b> — بزرگ و کوچک‌نمایی نقشه</div>
+      <div class="li-row"><span class="dot"></span><b>T</b> — تغییر پوسته روشن/تیره</div>
+      <div class="li-row"><span class="dot"></span><b>Esc</b> — بستن پنل‌ها</div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================== پنل شناسنامه داده ======================== -->
+<div class="sheet" id="sheetLineage">
+  <div class="sheet-card glass">
+    <div class="sheet-head"><h3>📋 شناسنامه داده</h3><button class="icon-btn close" data-close="sheetLineage">✕</button></div>
+    <div class="sheet-body" id="lineageBody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
